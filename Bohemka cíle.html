@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Florbalové statistiky - Živý zápis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.1'%3E%3Ccircle cx='30' cy='30' r='4'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") repeat;
+            opacity: 0.3;
+            animation: float 20s linear infinite;
+        }
+
+        @keyframes float {
+            0% { transform: translateX(0) translateY(0); }
+            100% { transform: translateX(-60px) translateY(-60px); }
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+            position: relative;
+            z-index: 2;
+        }
+
+        .controls {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .timer {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 50px;
+            font-size: 1.5em;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(44, 62, 80, 0.3);
+            flex-shrink: 0;
+        }
+
+        .control-btn, .reset-btn {
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        .start-btn { background: linear-gradient(135deg, #28a745, #20c997); }
+        .stop-btn { background: linear-gradient(135deg, #ffc107, #ff9800); }
+        .reset-btn { background: linear-gradient(135deg, #dc3545, #c82333); }
+        .export-btn { background: linear-gradient(135deg, #17a2b8, #007bff); }
+
+
+        .control-btn:hover, .reset-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0, 0.3);
+        }
+        
+        .control-btn:disabled {
+            background: #adb5bd;
+            cursor: not-allowed;
+            transform: translateY(0);
+            box-shadow: none;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            padding: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #ff6b6b, #ee5a24, #feca57, #48dbfb, #ff9ff3, #54a0ff);
+            background-size: 300% 100%;
+            animation: gradient 3s ease infinite;
+        }
+
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+        }
+
+        .stat-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .stat-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            margin-right: 15px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            flex-shrink: 0;
+        }
+
+        .stat-title {
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #2c3e50;
+            line-height: 1.3;
+        }
+
+        .stat-counter {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f8f9fa;
+            border-radius: 50px;
+            padding: 10px;
+        }
+
+        .counter-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.5em;
+            font-weight: bold;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .counter-btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .counter-btn:active {
+            transform: scale(0.95);
+        }
+
+        .counter-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #2c3e50;
+            min-width: 60px;
+            text-align: center;
+            background: white;
+            padding: 10px;
+            border-radius: 25px;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .summary, .event-log-container {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .summary h2, .event-log-container h2 {
+            font-size: 2em;
+            margin-bottom: 20px;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .summary-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+
+        .summary-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .summary-label {
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+
+        .category {
+            border-left: 5px solid #667eea;
+            padding-left: 15px;
+            margin: 30px 0 15px 0;
+        }
+
+        .category h3 {
+            color: #2c3e50;
+            font-size: 1.3em;
+            margin-bottom: 5px;
+        }
+
+        .category p {
+            color: #7f8c8d;
+            font-size: 0.9em;
+        }
+        
+        .event-log {
+            max-height: 400px;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: left;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .log-item {
+            padding: 8px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+        
+        .log-item:last-child {
+            border-bottom: none;
+        }
+
+        .log-time {
+            font-weight: bold;
+            color: #ffc107;
+        }
+        
+        .log-time[contenteditable="true"] {
+            cursor: pointer;
+            outline: none;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.5);
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        .log-time[contenteditable="true"]:focus {
+            background-color: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 5px rgba(255, 193, 7, 0.5);
+            border-bottom: 1px solid #ffc107;
+        }
+
+        .log-name {
+            color: #f8f9fa;
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏒 Florbalové statistiky</h1>
+            <p>Živý zápis statistik během zápasu</p>
+        </div>
+
+        <div class="controls">
+            <div class="timer" id="timer">00:00</div>
+            <button class="control-btn start-btn" id="start-timer-btn">▶ Spustit</button>
+            <button class="control-btn stop-btn" id="stop-timer-btn" disabled>⏸ Zastavit</button>
+            <button class="reset-btn" onclick="resetAllStats()">🔄 Resetovat vše</button>
+            <button class="reset-btn export-btn" onclick="exportStats()">📊 Export dat</button>
+        </div>
+
+        <div class="stats-grid">
+            <!-- OBRANA -->
+            <div class="category">
+                <h3>🛡️ Obranné statistiky</h3>
+                <p>Sledování obranných akcí a situací</p>
+            </div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">⚡</div><div class="stat-title">Protiútoky soupeře</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('protutoky_soupere', this)">−</button><div class="counter-value" id="protutoky_soupere">0</div><button class="counter-btn" onclick="incrementStat('protutoky_soupere', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">⚠️</div><div class="stat-title">Ztráty v nebezpečných zónách</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('ztraty_nebezpecne', this)">−</button><div class="counter-value" id="ztraty_nebezpecne">0</div><button class="counter-btn" onclick="incrementStat('ztraty_nebezpecne', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">🔄</div><div class="stat-title">Návrat po ztrátě</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('navrat_po_ztrate', this)">−</button><div class="counter-value" id="navrat_po_ztrate">0</div><button class="counter-btn" onclick="incrementStat('navrat_po_ztrate', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">🛡️</div><div class="stat-title">Bloky</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('bloky', this)">−</button><div class="counter-value" id="bloky">0</div><button class="counter-btn" onclick="incrementStat('bloky', this)">+</button></div></div>
+            
+            <!-- ÚTOK -->
+            <div class="category"><h3>⚽ Útočné statistiky</h3><p>Sledování střelby a útočných akcí</p></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">🎯</div><div class="stat-title">Střely na bránu</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('strely_na_branu', this)">−</button><div class="counter-value" id="strely_na_branu">0</div><button class="counter-btn" onclick="incrementStat('strely_na_branu', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">❌</div><div class="stat-title">Střely mimo</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('strely_mimo', this)">−</button><div class="counter-value" id="strely_mimo">0</div><button class="counter-btn" onclick="incrementStat('strely_mimo', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">🔥</div><div class="stat-title">Střely z hotspotu</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('strely_z_hotspotu', this)">−</button><div class="counter-value" id="strely_z_hotspotu">0</div><button class="counter-btn" onclick="incrementStat('strely_z_hotspotu', this)">+</button></div></div>
+            
+            <!-- FAULY -->
+            <div class="category"><h3>⚖️ Fauly</h3><p>Sledování faulů v různých částech hřiště</p></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">🔺</div><div class="stat-title">Fauly v útočné třetině</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('fauly_utocna', this)">−</button><div class="counter-value" id="fauly_utocna">0</div><button class="counter-btn" onclick="incrementStat('fauly_utocna', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">🔻</div><div class="stat-title">Fauly v obranné třetině</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('fauly_obranna', this)">−</button><div class="counter-value" id="fauly_obranna">0</div><button class="counter-btn" onclick="incrementStat('fauly_obranna', this)">+</button></div></div>
+            
+            <!-- STŘÍDÁNÍ -->
+            <div class="category"><h3>🔄 Střídání hráčů</h3><p>Sledování střídání jednotlivých lajn</p></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">1️⃣</div><div class="stat-title">1. lajna střídání na míčku</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('lajna1_na_micku', this)">−</button><div class="counter-value" id="lajna1_na_micku">0</div><button class="counter-btn" onclick="incrementStat('lajna1_na_micku', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">1️⃣</div><div class="stat-title">1. lajna střídání bez míčku</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('lajna1_bez_micku', this)">−</button><div class="counter-value" id="lajna1_bez_micku">0</div><button class="counter-btn" onclick="incrementStat('lajna1_bez_micku', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">2️⃣</div><div class="stat-title">2. lajna střídání na míčku</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('lajna2_na_micku', this)">−</button><div class="counter-value" id="lajna2_na_micku">0</div><button class="counter-btn" onclick="incrementStat('lajna2_na_micku', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">2️⃣</div><div class="stat-title">2. lajna střídání bez míčku</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('lajna2_bez_micku', this)">−</button><div class="counter-value" id="lajna2_bez_micku">0</div><button class="counter-btn" onclick="incrementStat('lajna2_bez_micku', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">3️⃣</div><div class="stat-title">3. lajna střídání na míčku</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('lajna3_na_micku', this)">−</button><div class="counter-value" id="lajna3_na_micku">0</div><button class="counter-btn" onclick="incrementStat('lajna3_na_micku', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">3️⃣</div><div class="stat-title">3. lajna střídání bez míčku</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('lajna3_bez_micku', this)">−</button><div class="counter-value" id="lajna3_bez_micku">0</div><button class="counter-btn" onclick="incrementStat('lajna3_bez_micku', this)">+</button></div></div>
+            
+             <!-- PROTIÚTOKY -->
+            <div class="category"><h3>⚡ Protiútoky</h3><p>Sledování vlastních protiútočných akcí</p></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">⚡</div><div class="stat-title">Protiútok</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('protiutok', this)">−</button><div class="counter-value" id="protiutok">0</div><button class="counter-btn" onclick="incrementStat('protiutok', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">🎯</div><div class="stat-title">Protiútok zakončený střelou</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('protiutok_strela', this)">−</button><div class="counter-value" id="protiutok_strela">0</div><button class="counter-btn" onclick="incrementStat('protiutok_strela', this)">+</button></div></div>
+            <div class="stat-card"><div class="stat-header"><div class="stat-icon">⚽</div><div class="stat-title">Protiútok zakončený brankou</div></div><div class="stat-counter"><button class="counter-btn" onclick="decrementStat('protiutok_branka', this)">−</button><div class="counter-value" id="protiutok_branka">0</div><button class="counter-btn" onclick="incrementStat('protiutok_branka', this)">+</button></div></div>
+        </div>
+
+        <div class="summary">
+            <h2>📊 Shrnutí zápasu</h2>
+            <div class="summary-stats">
+                <div class="summary-item"><div class="summary-number" id="total-actions">0</div><div class="summary-label">Celkem akcí</div></div>
+                <div class="summary-item"><div class="summary-number" id="total-shots">0</div><div class="summary-label">Všechny střely</div></div>
+                <div class="summary-item"><div class="summary-number" id="shots-on-target">0</div><div class="summary-label">Střely na bránu</div></div>
+                <div class="summary-item"><div class="summary-number" id="total-counterattacks">0</div><div class="summary-label">Všechny protiútoky</div></div>
+                <div class="summary-item"><div class="summary-number" id="total-fouls">0</div><div class="summary-label">Celkem faulů</div></div>
+                <div class="summary-item"><div class="summary-number" id="total-line-changes">0</div><div class="summary-label">Střídání lajn</div></div>
+                <div class="summary-item"><div class="summary-number" id="opponent-counterattacks">0</div><div class="summary-label">Protiútoky soupeře</div></div>
+                <div class="summary-item"><div class="summary-number" id="dangerous-losses">0</div><div class="summary-label">Nebezpečné ztráty</div></div>
+                <div class="summary-item"><div class="summary-number" id="blocks-total">0</div><div class="summary-label">Bloky</div></div>
+                <div class="summary-item"><div class="summary-number" id="returns-after-loss">0</div><div class="summary-label">Návraty po ztrátě</div></div>
+                <div class="summary-item"><div class="summary-number" id="hotspot-shots">0</div><div class="summary-label">Střely z hotspotu</div></div>
+                <div class="summary-item"><div class="summary-number" id="counterattack-goals">0</div><div class="summary-label">Branky z protiútoku</div></div>
+            </div>
+        </div>
+        
+        <!-- NOVÁ SEKCE PRO ZÁZNAM UDÁLOSTÍ -->
+        <div class="event-log-container">
+            <h2>🕒 Záznam událostí</h2>
+            <div class="event-log" id="event-log">
+                <!-- Záznamy se budou generovat zde -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const stats = {
+            protutoky_soupere: 0, ztraty_nebezpecne: 0, navrat_po_ztrate: 0, strely_na_branu: 0,
+            strely_mimo: 0, strely_z_hotspotu: 0, bloky: 0, fauly_utocna: 0, fauly_obranna: 0,
+            lajna1_na_micku: 0, lajna1_bez_micku: 0, lajna2_na_micku: 0, lajna2_bez_micku: 0,
+            lajna3_na_micku: 0, lajna3_bez_micku: 0, protiutok: 0, protiutok_strela: 0,
+            protiutok_branka: 0
+        };
+
+        const eventLog = [];
+
+        // Časovač zápasu
+        let timerInterval = null;
+        let timerRunning = false;
+        let startTime = 0;
+        let elapsedTime = 0;
+
+        const timerEl = document.getElementById('timer');
+        const startBtn = document.getElementById('start-timer-btn');
+        const stopBtn = document.getElementById('stop-timer-btn');
+        const eventLogEl = document.getElementById('event-log');
+
+        function formatTime(ms) {
+            const minutes = Math.floor(ms / 60000);
+            const seconds = Math.floor((ms % 60000) / 1000);
+            return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function updateTimer() {
+            const currentElapsed = elapsedTime + (Date.now() - startTime);
+            timerEl.textContent = formatTime(currentElapsed);
+        }
+
+        function startTimer() {
+            if (timerRunning) return;
+            timerRunning = true;
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+        }
+
+        function stopTimer() {
+            if (!timerRunning) return;
+            timerRunning = false;
+            clearInterval(timerInterval);
+            elapsedTime += Date.now() - startTime;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        }
+        
+        startBtn.addEventListener('click', startTimer);
+        stopBtn.addEventListener('click', stopTimer);
+        
+        window.addEventListener('load', () => updateSummary());
+
+        function logEvent(statName, buttonEl) {
+            const eventTitle = buttonEl.closest('.stat-card').querySelector('.stat-title').textContent.trim();
+            const currentTime = timerEl.textContent;
+            
+            const newEvent = {
+                time: currentTime,
+                name: eventTitle
+            };
+
+            eventLog.unshift(newEvent); // Přidá novou událost na začátek pole
+            renderEventLog();
+        }
+
+        function renderEventLog() {
+            eventLogEl.innerHTML = ''; // Vyčistí stávající záznamy
+            eventLog.forEach((event, index) => {
+                const logItem = document.createElement('div');
+                logItem.className = 'log-item';
+                logItem.dataset.index = index;
+
+                const logTime = document.createElement('span');
+                logTime.className = 'log-time';
+                logTime.textContent = `[${event.time}]`;
+                logTime.contentEditable = true;
+
+                logTime.addEventListener('blur', (e) => {
+                    const eventIndex = e.target.closest('.log-item').dataset.index;
+                    if (eventIndex !== undefined && eventLog[eventIndex]) {
+                        const newTime = e.target.textContent.replace(/[\[\]]/g, ''); // Odstraní závorky
+                        eventLog[eventIndex].time = newTime;
+                        e.target.textContent = `[${newTime}]`; // Vrátí závorky pro zobrazení
+                    }
+                });
+
+                logTime.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        e.target.blur(); // Vyvolá 'blur' pro uložení
+                    }
+                });
+
+                const logName = document.createElement('span');
+                logName.className = 'log-name';
+                logName.textContent = event.name;
+
+                logItem.appendChild(logTime);
+                logItem.appendChild(logName);
+                eventLogEl.appendChild(logItem);
+            });
+        }
+
+
+        function incrementStat(statName, buttonEl) {
+            if (stats.hasOwnProperty(statName)) {
+                stats[statName]++;
+                updateStatDisplay(statName);
+                updateSummary();
+                logEvent(statName, buttonEl); // ZALOGOVAT UDÁLOST
+                
+                if (buttonEl) {
+                    buttonEl.style.transform = 'scale(1.2)';
+                    setTimeout(() => { buttonEl.style.transform = 'scale(1)'; }, 150);
+                }
+            }
+        }
+
+        function decrementStat(statName, buttonEl) {
+            if (stats.hasOwnProperty(statName) && stats[statName] > 0) {
+                stats[statName]--;
+                updateStatDisplay(statName);
+                updateSummary();
+                
+                if (buttonEl) {
+                    buttonEl.style.transform = 'scale(0.8)';
+                    setTimeout(() => { buttonEl.style.transform = 'scale(1)'; }, 150);
+                }
+            }
+        }
+
+        function updateStatDisplay(statName) {
+            const element = document.getElementById(statName);
+            if (element) {
+                element.textContent = stats[statName];
+                element.style.transform = 'scale(1.3)';
+                element.style.color = '#e74c3c';
+                setTimeout(() => {
+                    element.style.transform = 'scale(1)';
+                    element.style.color = '#2c3e50';
+                }, 300);
+            }
+        }
+        
+        function updateSummary() {
+            const totalActions = Object.values(stats).reduce((sum, val) => sum + val, 0);
+            const totalShots = stats.strely_na_branu + stats.strely_mimo + stats.strely_z_hotspotu;
+            const totalCounterattacks = stats.protiutok + stats.protiutok_strela + stats.protiutok_branka;
+            const totalFouls = stats.fauly_utocna + stats.fauly_obranna;
+            const totalLineChanges = stats.lajna1_na_micku + stats.lajna1_bez_micku + 
+                                   stats.lajna2_na_micku + stats.lajna2_bez_micku + 
+                                   stats.lajna3_na_micku + stats.lajna3_bez_micku;
+
+            document.getElementById('total-actions').textContent = totalActions;
+            document.getElementById('total-shots').textContent = totalShots;
+            document.getElementById('shots-on-target').textContent = stats.strely_na_branu;
+            document.getElementById('total-counterattacks').textContent = totalCounterattacks;
+            document.getElementById('total-fouls').textContent = totalFouls;
+            document.getElementById('total-line-changes').textContent = totalLineChanges;
+            document.getElementById('opponent-counterattacks').textContent = stats.protutoky_soupere;
+            document.getElementById('dangerous-losses').textContent = stats.ztraty_nebezpecne;
+            document.getElementById('blocks-total').textContent = stats.bloky;
+            document.getElementById('returns-after-loss').textContent = stats.navrat_po_ztrate;
+            document.getElementById('hotspot-shots').textContent = stats.strely_z_hotspotu;
+            document.getElementById('counterattack-goals').textContent = stats.protiutok_branka;
+        }
+
+        function resetAllStats() {
+            if (confirm('Opravdu chcete resetovat všechny statistiky a záznamy?')) {
+                for (let key in stats) {
+                    stats[key] = 0;
+                    updateStatDisplay(key);
+                }
+                updateSummary();
+                
+                // Reset časovače
+                stopTimer();
+                elapsedTime = 0;
+                timerEl.textContent = '00:00';
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+
+                // Reset záznamu událostí
+                eventLog.length = 0;
+                renderEventLog();
+                
+                document.querySelectorAll('.stat-card').forEach((card, index) => {
+                    setTimeout(() => {
+                        card.style.transform = 'rotateY(360deg)';
+                        setTimeout(() => { card.style.transform = 'rotateY(0deg)'; }, 500);
+                    }, index * 50);
+                });
+            }
+        }
+
+        function exportStats() {
+            const gameTime = timerEl.textContent;
+            
+            let csvContent = "Statistika,Hodnota\n";
+            csvContent += `Doba zápasu,${gameTime}\n`;
+            for (const key in stats) {
+                const label = document.getElementById(key)?.closest('.stat-card')?.querySelector('.stat-title')?.textContent.trim() || key;
+                csvContent += `"${label}",${stats[key]}\n`;
+            }
+            
+            csvContent += "\n\nČas,Událost\n";
+            [...eventLog].reverse().forEach(event => { // export od nejstaršího
+                csvContent += `${event.time},"${event.name}"\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `florbal_statistiky_${new Date().toISOString().slice(0,10)}.csv`);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+    </script>
+</body>
+</html>
+
